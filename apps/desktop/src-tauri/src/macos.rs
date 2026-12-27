@@ -2,6 +2,9 @@
 //!
 //! Items that act on a document are forwarded to the UI as the keyboard shortcut they stand for,
 //! so the menu, the keyboard and the buttons all run the same code.
+//!
+//! The menu is rebuilt whenever the UI language changes, so the native menu bar follows the
+//! same locale as the app itself.
 
 use serde::Serialize;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -10,6 +13,7 @@ use tauri::{AppHandle, Emitter, Manager};
 struct Shortcut {
     id: &'static str,
     label: &'static str,
+    ru_label: &'static str,
     accelerator: &'static str,
     key: &'static str,
     shift: bool,
@@ -18,6 +22,7 @@ struct Shortcut {
 const fn item(
     id: &'static str,
     label: &'static str,
+    ru_label: &'static str,
     accelerator: &'static str,
     key: &'static str,
     shift: bool,
@@ -25,25 +30,55 @@ const fn item(
     Shortcut {
         id,
         label,
+        ru_label,
         accelerator,
         key,
         shift,
     }
 }
 
-const OPEN: Shortcut = item("menu-open", "Open…", "Cmd+O", "o", false);
-const CLOSE: Shortcut = item("menu-close", "Close Tab", "Cmd+W", "w", false);
-const SAVE: Shortcut = item("menu-save", "Save", "Cmd+S", "s", false);
-const SAVE_AS: Shortcut = item("menu-save-as", "Save As…", "Cmd+Shift+S", "s", true);
-const PRINT: Shortcut = item("menu-print", "Print…", "Cmd+P", "p", false);
-const UNDO: Shortcut = item("menu-undo", "Undo", "Cmd+Z", "z", false);
-const REDO: Shortcut = item("menu-redo", "Redo", "Cmd+Shift+Z", "z", true);
-const FIND: Shortcut = item("menu-find", "Find…", "Cmd+F", "f", false);
-const PALETTE: Shortcut = item("menu-palette", "Command Palette…", "Cmd+K", "k", false);
-const SETTINGS: Shortcut = item("menu-settings", "Settings…", "Cmd+,", ",", false);
+const OPEN: Shortcut = item("menu-open", "Open…", "Открыть…", "Cmd+O", "o", false);
+const CLOSE: Shortcut = item("menu-close", "Close Tab", "Закрыть вкладку", "Cmd+W", "w", false);
+const SAVE: Shortcut = item("menu-save", "Save", "Сохранить", "Cmd+S", "s", false);
+const SAVE_AS: Shortcut = item("menu-save-as", "Save As…", "Сохранить как…", "Cmd+Shift+S", "s", true);
+const PRINT: Shortcut = item("menu-print", "Print…", "Печать…", "Cmd+P", "p", false);
+const UNDO: Shortcut = item("menu-undo", "Undo", "Отменить", "Cmd+Z", "z", false);
+const REDO: Shortcut = item("menu-redo", "Redo", "Повторить", "Cmd+Shift+Z", "z", true);
+const FIND: Shortcut = item("menu-find", "Find…", "Найти…", "Cmd+F", "f", false);
+const PALETTE: Shortcut = item("menu-palette", "Command Palette…", "Палитра команд…", "Cmd+K", "k", false);
+const SETTINGS: Shortcut = item("menu-settings", "Settings…", "Настройки…", "Cmd+,", ",", false);
 const SHORTCUTS: [&Shortcut; 10] = [
     &OPEN, &CLOSE, &SAVE, &SAVE_AS, &PRINT, &UNDO, &REDO, &FIND, &PALETTE, &SETTINGS,
 ];
+
+/// Language the native menu is rendered in. Anything but Russian falls back to English.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum MenuLang {
+    En,
+    Ru,
+}
+
+impl MenuLang {
+    pub fn from_code(code: &str) -> Self {
+        match code
+            .split(['-', '_'])
+            .next()
+            .unwrap_or("en")
+            .to_ascii_lowercase()
+            .as_str()
+        {
+            "ru" => MenuLang::Ru,
+            _ => MenuLang::En,
+        }
+    }
+
+    fn label(self, s: &Shortcut) -> &'static str {
+        match self {
+            MenuLang::En => s.label,
+            MenuLang::Ru => s.ru_label,
+        }
+    }
+}
 
 #[derive(Clone, Serialize)]
 struct MenuShortcut {
@@ -51,13 +86,31 @@ struct MenuShortcut {
     shift: bool,
 }
 
+/// Native window title per language.
+pub fn window_title(lang: MenuLang) -> String {
+    match lang {
+        MenuLang::En => "Paperbat — Free Offline PDF Studio".to_string(),
+        MenuLang::Ru => "Paperbat — Офлайн PDF-студия".to_string(),
+    }
+}
+
 pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
-    let entry = |s: &Shortcut| MenuItem::with_id(app, s.id, s.label, true, Some(s.accelerator));
+    install_menu_lang(app, MenuLang::En)
+}
+
+/// Rebuild the native menu in the given language. Called on start and on every locale change.
+pub fn install_menu_lang(app: &AppHandle, lang: MenuLang) -> tauri::Result<()> {
+    let entry = |s: &Shortcut| MenuItem::with_id(app, s.id, lang.label(s), true, Some(s.accelerator));
     let separator = || PredefinedMenuItem::separator(app);
     let about = AboutMetadata {
         name: Some("Paperbat".into()),
         version: Some(env!("CARGO_PKG_VERSION").into()),
         ..Default::default()
+    };
+
+    let (file_title, edit_title, view_title, window_title_label) = match lang {
+        MenuLang::En => ("File", "Edit", "View", "Window"),
+        MenuLang::Ru => ("Файл", "Правка", "Вид", "Окно"),
     };
 
     let app_menu = Submenu::with_items(
@@ -80,7 +133,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let file_menu = Submenu::with_items(
         app,
-        "File",
+        file_title,
         true,
         &[
             &entry(&OPEN)?,
@@ -94,7 +147,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let edit_menu = Submenu::with_items(
         app,
-        "Edit",
+        edit_title,
         true,
         &[
             &entry(&UNDO)?,
@@ -110,7 +163,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let view_menu = Submenu::with_items(
         app,
-        "View",
+        view_title,
         true,
         &[
             &entry(&PALETTE)?,
@@ -120,7 +173,7 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
     )?;
     let window_menu = Submenu::with_items(
         app,
-        "Window",
+        window_title_label,
         true,
         &[
             &PredefinedMenuItem::minimize(app, None)?,
@@ -151,4 +204,15 @@ pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
         );
     });
     Ok(())
+}
+
+/// Switch the native menu bar and the window title to the given UI language code.
+pub fn apply_locale(app: &AppHandle, code: &str) {
+    let lang = MenuLang::from_code(code);
+    if install_menu_lang(app, lang).is_err() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.set_title(&window_title(lang));
+    }
 }

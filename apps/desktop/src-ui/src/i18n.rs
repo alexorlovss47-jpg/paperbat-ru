@@ -1,4 +1,4 @@
-use crate::tauri_api::{storage_get, storage_remove, storage_set};
+use crate::tauri_api::{storage_get, storage_remove, storage_set, tauri_invoke_unit};
 use leptos::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -201,10 +201,19 @@ impl I18n {
             } else {
                 this.code.set("en".to_string());
                 this.dir.set(default_dir());
+                this.sync_native_locale("en");
             }
         });
 
         this
+    }
+
+    /// Tell the native side (macOS menu bar, window title) which language the UI is in.
+    fn sync_native_locale(&self, code: &str) {
+        let code = code.to_string();
+        wasm_bindgen_futures::spawn_local(async move {
+            let _ = tauri_invoke_unit("cmd_apply_locale", &serde_json::json!({ "code": code })).await;
+        });
     }
 
     pub fn t(&self, key: &str, fallback: &str) -> String {
@@ -266,6 +275,7 @@ impl I18n {
             self.code.set(code.clone());
             self.dir.set(dir);
             self.strings.set(cached);
+            self.sync_native_locale(&code);
             if persist {
                 storage_set(LANG_STORAGE_KEY, &code);
             }
@@ -283,8 +293,9 @@ impl I18n {
                 self.code.set(CUSTOM_CODE.to_string());
                 self.dir.set(meta.dir);
                 self.strings.set(arc);
+                self.sync_native_locale(CUSTOM_CODE);
                 if persist {
-                    storage_set(LANG_STORAGE_KEY, CUSTOM_CODE);
+                    storage_set(LANG_STORAGE_KEY, &code);
                 }
             }
             return;
@@ -309,6 +320,7 @@ impl I18n {
             this.code.set(code.clone());
             this.dir.set(dir);
             this.strings.set(arc);
+            this.sync_native_locale(&code);
             if persist {
                 storage_set(LANG_STORAGE_KEY, &code);
             }
@@ -334,6 +346,7 @@ impl I18n {
         self.code.set(CUSTOM_CODE.to_string());
         self.dir.set(meta.dir);
         self.strings.set(arc);
+        self.sync_native_locale(CUSTOM_CODE);
         Ok(display_name)
     }
 

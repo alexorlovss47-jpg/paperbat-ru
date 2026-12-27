@@ -178,6 +178,15 @@ fn cmd_set_unsaved_state(has_unsaved: bool) {
     HAS_UNSAVED_TABS.store(has_unsaved, Ordering::SeqCst);
 }
 
+/// Switch the native macOS menu bar and window title to the UI language.
+#[tauri::command]
+fn cmd_apply_locale(app: tauri::AppHandle, code: String) {
+    #[cfg(target_os = "macos")]
+    macos::apply_locale(&app, &code);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (app, code);
+}
+
 struct StartupFiles(Mutex<Vec<String>>);
 
 fn percent_decode(input: &str) -> String {
@@ -1930,6 +1939,7 @@ pub fn run() {
             cmd_get_desktop_settings,
             cmd_save_desktop_settings,
             cmd_set_unsaved_state,
+            cmd_apply_locale,
             cmd_inspect_pdf,
             cmd_render_page,
             cmd_render_cropped_page,
