@@ -789,7 +789,9 @@ kbd,
   -webkit-backdrop-filter: blur(12px);
   border: 1px dashed var(--hero-card-border);
   border-radius: 13px;
+  /* Reserve inline-end space for card artwork so it never overlaps RTL copy */
   padding: 18px;
+  padding-inline-end: 116px;
   position: relative;
   overflow: hidden;
   display: flex;
@@ -803,12 +805,11 @@ kbd,
 .hero-card-copy {
   position: relative;
   z-index: 1;
-  max-width: 68%;
 }
 
 .hero-card-art {
   position: absolute;
-  right: 12px;
+  inset-inline-end: 12px;
   top: 50%;
   transform: translateY(-50%);
   width: 92px;
@@ -3869,7 +3870,7 @@ kbd,
 .dropdown-menu {
   position: absolute;
   top: 36px;
-  left: 0;
+  inset-inline-start: 0;
   width: 236px;
   background: var(--bg-floating);
   backdrop-filter: blur(14px);
@@ -4385,3 +4386,27 @@ kbd,
     grid-template-columns: 1fr;
   }
 }
+
+/* Custom tooltip for the floating quick-tool bar since native title tooltips do not show in WebView */
+.floating-quick-bar .quick-tool-btn { position: relative; }
+.floating-quick-bar .quick-tool-btn::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  inset-inline-start: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  background: var(--bg-floating);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-size: 12px;
+  box-shadow: var(--shadow-lg), var(--specular);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 90;
+}
+.floating-quick-bar .quick-tool-btn:hover::after,
+.floating-quick-bar .quick-tool-btn:focus-visible::after { opacity: 1; }

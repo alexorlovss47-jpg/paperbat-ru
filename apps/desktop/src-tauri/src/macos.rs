@@ -95,7 +95,28 @@ pub fn window_title(lang: MenuLang) -> String {
 }
 
 pub fn install_menu(app: &AppHandle) -> tauri::Result<()> {
-    install_menu_lang(app, MenuLang::En)
+    install_menu_lang(app, MenuLang::En)?;
+    // Register the menu event listener once so rebuilding the menu on locale
+    // changes never stacks duplicate handlers.
+    app.on_menu_event(|app, event| {
+        let Some(shortcut) = SHORTCUTS.iter().find(|s| event.id() == s.id) else {
+            return;
+        };
+        let hidden = app
+            .get_webview_window("main")
+            .is_some_and(|w| !w.is_visible().unwrap_or(true));
+        if hidden {
+            crate::show_main_window(app);
+        }
+        let _ = app.emit(
+            "menu-shortcut",
+            MenuShortcut {
+                key: shortcut.key,
+                shift: shortcut.shift,
+            },
+        );
+    });
+    Ok(())
 }
 
 /// Rebuild the native menu in the given language. Called on start and on every locale change.
@@ -184,25 +205,6 @@ pub fn install_menu_lang(app: &AppHandle, lang: MenuLang) -> tauri::Result<()> {
         app,
         &[&app_menu, &file_menu, &edit_menu, &view_menu, &window_menu],
     )?)?;
-
-    app.on_menu_event(|app, event| {
-        let Some(shortcut) = SHORTCUTS.iter().find(|s| event.id() == s.id) else {
-            return;
-        };
-        let hidden = app
-            .get_webview_window("main")
-            .is_some_and(|w| !w.is_visible().unwrap_or(true));
-        if hidden {
-            crate::show_main_window(app);
-        }
-        let _ = app.emit(
-            "menu-shortcut",
-            MenuShortcut {
-                key: shortcut.key,
-                shift: shortcut.shift,
-            },
-        );
-    });
     Ok(())
 }
 
@@ -214,5 +216,21 @@ pub fn apply_locale(app: &AppHandle, code: &str) {
     }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.set_title(&window_title(lang));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MenuLang, window_title};
+
+    #[test]
+    fn menu_lang_and_title_mapping() {
+        assert_eq!(MenuLang::from_code("ru"), MenuLang::Ru);
+        assert_eq!(MenuLang::from_code("ru-RU"), MenuLang::Ru);
+        assert_eq!(MenuLang::from_code("RU_by"), MenuLang::Ru);
+        assert_eq!(MenuLang::from_code("en"), MenuLang::En);
+        assert_eq!(MenuLang::from_code("ar"), MenuLang::En);
+        assert!(window_title(MenuLang::Ru).contains("Офлайн PDF-студия"));
+        assert!(window_title(MenuLang::En).contains("Free Offline PDF Studio"));
     }
 }

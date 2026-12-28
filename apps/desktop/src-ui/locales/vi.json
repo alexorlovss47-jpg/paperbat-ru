@@ -361,6 +361,8 @@
   "print.printer": "Máy in",
   "print.quality": "Chất lượng",
   "print.quality_high": "Cao (300 DPI)",
+  "print.quality_maximum": "Tối đa (600 DPI)",
+  "print.quality_ultra": "Siêu nét (400 DPI)",
   "print.quality_standard": "Tiêu chuẩn (200 DPI)",
   "print.refresh": "Làm mới danh sách máy in",
   "print.reverse_order": "Đảo ngược",

@@ -361,6 +361,8 @@
   "print.printer": "چاپکەر",
   "print.quality": "کوالێتی",
   "print.quality_high": "بەرز (300 DPI)",
+  "print.quality_maximum": "زۆرترین (600 DPI)",
+  "print.quality_ultra": "زۆر بەرز (400 DPI)",
   "print.quality_standard": "ستاندارد (200 DPI)",
   "print.refresh": "نوێکردنەوەی چاپکەرەکان",
   "print.reverse_order": "پێچەوانە",

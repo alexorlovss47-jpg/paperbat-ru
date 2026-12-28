@@ -361,6 +361,8 @@
   "print.printer": "چاپگر",
   "print.quality": "کیفیت",
   "print.quality_high": "بالا (300 DPI)",
+  "print.quality_maximum": "بیشینه (600 DPI)",
+  "print.quality_ultra": "فوق‌العاده (400 DPI)",
   "print.quality_standard": "استاندارد (200 DPI)",
   "print.refresh": "به‌روزرسانی چاپگرها",
   "print.reverse_order": "معکوس",

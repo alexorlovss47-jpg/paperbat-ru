@@ -352,7 +352,7 @@ fn print_pdf_blocking(opts: PrintJobOptions) -> Result<u32, String> {
 
     let copies = opts.copies.clamp(1, 99);
     #[cfg(target_os = "windows")]
-    let dpi = opts.dpi.unwrap_or(200).clamp(150, 300);
+    let dpi = opts.dpi.unwrap_or(200).clamp(150, 600);
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let _ = opts.dpi;
     let orientation = match opts.orientation.trim().to_ascii_lowercase().as_str() {

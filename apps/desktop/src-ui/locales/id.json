@@ -361,6 +361,8 @@
   "print.printer": "Printer",
   "print.quality": "Kualitas",
   "print.quality_high": "Tinggi (300 DPI)",
+  "print.quality_maximum": "Maksimum (600 DPI)",
+  "print.quality_ultra": "Ultra (400 DPI)",
   "print.quality_standard": "Standar (200 DPI)",
   "print.refresh": "Segarkan daftar printer",
   "print.reverse_order": "Balik urutan",

@@ -341,6 +341,8 @@ pub fn SettingsModal(
                                         >
                                             <option value="200">{move || i18n.t("print.quality_standard", "Standard (200 DPI)")}</option>
                                             <option value="300">{move || i18n.t("print.quality_high", "High (300 DPI)")}</option>
+                                            <option value="400">{move || i18n.t("print.quality_ultra", "Ultra (400 DPI)")}</option>
+                                            <option value="600">{move || i18n.t("print.quality_maximum", "Maximum (600 DPI)")}</option>
                                         </select>
                                     </div>
 

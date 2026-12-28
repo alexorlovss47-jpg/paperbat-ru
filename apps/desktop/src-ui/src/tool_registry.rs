@@ -99,7 +99,7 @@ pub fn load_home_prefs() -> HomePrefs {
             ) {
                 p.default_zoom_mode = "fit_width".to_string();
             }
-            if !matches!(p.default_print_dpi, 200 | 300) {
+            if !matches!(p.default_print_dpi, 200 | 300 | 400 | 600) {
                 p.default_print_dpi = 200;
             }
             if !matches!(p.default_print_margin_mm, 0 | 6 | 12) {

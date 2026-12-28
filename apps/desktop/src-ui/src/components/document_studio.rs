@@ -566,6 +566,56 @@ struct DragInteraction {
     orig: NormalizedRect,
 }
 
+/// Radius of the active render window around the current page.
+const RENDER_WINDOW_RADIUS: usize = 5;
+/// Radius of retained page images around the current page (eviction hysteresis).
+const RENDER_KEEP_RADIUS: usize = 10;
+
+// Half-open window [start, end) around anchor_pos within the unique page list.
+fn render_window_bounds(len: usize, anchor_pos: usize, radius: usize) -> (usize, usize) {
+    if len == 0 {
+        return (0, 0);
+    }
+    let anchor = anchor_pos.min(len - 1);
+    (
+        anchor.saturating_sub(radius),
+        (anchor + radius + 1).min(len),
+    )
+}
+
+// Center-out render order so the visible page renders first.
+fn render_window_order(unique_pages: &[u32], anchor_pos: usize, radius: usize) -> Vec<u32> {
+    let (start, end) = render_window_bounds(unique_pages.len(), anchor_pos, radius);
+    if start >= end {
+        return Vec::new();
+    }
+    let anchor = anchor_pos.min(unique_pages.len() - 1);
+    let mut order = Vec::with_capacity(end - start);
+    order.push(unique_pages[anchor]);
+    let mut offset = 1usize;
+    while order.len() < end - start {
+        if anchor + offset < end {
+            order.push(unique_pages[anchor + offset]);
+        }
+        if anchor >= offset && anchor - offset >= start {
+            order.push(unique_pages[anchor - offset]);
+        }
+        offset += 1;
+    }
+    order
+}
+
+// Keep a rendered page image when it falls within keep_radius of the anchor.
+fn keep_rendered_page(
+    unique_pages: &[u32],
+    anchor_pos: usize,
+    keep_radius: usize,
+    page: u32,
+) -> bool {
+    let (start, end) = render_window_bounds(unique_pages.len(), anchor_pos, keep_radius);
+    unique_pages[start..end].contains(&page)
+}
+
 fn build_page_items(tab: &OpenTab) -> Vec<OrganizeGridItem> {
     let stamp = js_sys::Date::now() as u64;
     tab.meta
@@ -1259,6 +1309,8 @@ pub fn DocumentStudio(
     let last_file_path = StoredValue::new(initial_tab.meta.file_path.clone());
     let last_initial_tool = StoredValue::new((String::new(), None::<String>, 0u64));
     let render_gen = StoredValue::new(0u64);
+    // Track (file_path, zoom bits) to detect stale content or scale.
+    let last_render_context = StoredValue::new((String::new(), 0u32));
     let inspect_gen = StoredValue::new(0u64);
     let thumb_gen = StoredValue::new(0u64);
 
@@ -1883,15 +1935,19 @@ pub fn DocumentStudio(
         }
     });
 
-    // Eagerly preload and render all pages in priority order around active_index
-    // whenever the document file path, page list length, or zoom changes.
+    // Render only a window of pages around the active page, center-out, and
+    // evict images that fall outside the keep radius. Re-runs when the file,
+    // page list, zoom, or active page changes, so scrolling reprioritizes
+    // immediately instead of queueing behind every page of a large file
+    // (issue #53: blank pages and unbounded WebView memory on big PDFs).
     Effect::new(move |_| {
         let path = tab.with(|t| t.meta.file_path.clone());
         let page_nums: Vec<u32> = pages.with(|list| list.iter().map(|p| p.source_page).collect());
         let scale = zoom.get();
+        // Tracked on purpose: scrolling to another page must reprioritize.
+        let anchor_idx = active_index.get();
         let my_gen = render_gen.get_value().wrapping_add(1);
         render_gen.set_value(my_gen);
-        set_loading_page.set(rendered_pages.with_untracked(HashMap::is_empty));
 
         let mut unique_pages: Vec<u32> = Vec::with_capacity(page_nums.len());
         for p in &page_nums {
@@ -1899,28 +1955,44 @@ pub fn DocumentStudio(
                 unique_pages.push(*p);
             }
         }
-        let anchor_src = current_source_page.get_untracked();
+        if unique_pages.is_empty() {
+            set_loading_page.set(false);
+            return;
+        }
+        let anchor_src = page_nums
+            .get(anchor_idx)
+            .copied()
+            .unwrap_or(unique_pages[0]);
         let anchor_pos = unique_pages
             .iter()
             .position(|&p| p == anchor_src)
             .unwrap_or(0);
-        let mut order: Vec<u32> = Vec::with_capacity(unique_pages.len());
-        if !unique_pages.is_empty() {
-            order.push(unique_pages[anchor_pos]);
-            let mut offset = 1usize;
-            while order.len() < unique_pages.len() {
-                if anchor_pos + offset < unique_pages.len() {
-                    order.push(unique_pages[anchor_pos + offset]);
-                }
-                if anchor_pos >= offset {
-                    order.push(unique_pages[anchor_pos - offset]);
-                }
-                offset += 1;
-            }
-        }
+
+        // A path or zoom change makes every retained image stale (wrong
+        // content or wrong scale): force the window to re-render and drop
+        // everything outside it instead of keeping stale pages around.
+        let context = (path.clone(), scale.to_bits());
+        let context_changed = last_render_context.get_value() != context;
+        last_render_context.set_value(context);
+        let keep_radius = if context_changed {
+            RENDER_WINDOW_RADIUS
+        } else {
+            RENDER_KEEP_RADIUS
+        };
+        set_rendered_pages.update(|map| {
+            map.retain(|&page, _| keep_rendered_page(&unique_pages, anchor_pos, keep_radius, page));
+        });
+
+        let order: Vec<u32> = render_window_order(&unique_pages, anchor_pos, RENDER_WINDOW_RADIUS)
+            .into_iter()
+            .filter(|pnum| {
+                context_changed || rendered_pages.with_untracked(|m| !m.contains_key(pnum))
+            })
+            .collect();
+        set_loading_page.set(order.first() == Some(&anchor_src));
 
         wasm_bindgen_futures::spawn_local(async move {
-            for (i, pnum) in order.into_iter().enumerate() {
+            for pnum in order {
                 if render_gen.try_get_value() != Some(my_gen) {
                     return;
                 }
@@ -1932,12 +2004,12 @@ pub fn DocumentStudio(
                         set_rendered_pages.try_update(|map| {
                             map.insert(pnum, res);
                         });
-                        if i == 0 {
+                        if pnum == anchor_src {
                             set_loading_page.try_set(false);
                         }
                     }
                     Err(err) => {
-                        if i == 0 && render_gen.try_get_value() == Some(my_gen) {
+                        if pnum == anchor_src && render_gen.try_get_value() == Some(my_gen) {
                             set_loading_page.try_set(false);
                             on_status.run((
                                 StatusKind::Err,
@@ -5593,7 +5665,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Select { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.select", "Select / View (V or Esc)")
+                            data-tooltip=move || i18n.t("studio.quick.select", "Select / View (V or Esc)")
+                            aria-label=move || i18n.t("studio.quick.select", "Select / View (V or Esc)")
                             on:click=move |_| set_quick_mode.set(QuickMode::Select)
                         >
                             {svg_icon(IC_POINTER, 16, "currentColor")}
@@ -5601,7 +5674,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Hand { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.hand", "Hand Pan Tool (H) — Drag to scroll")
+                            data-tooltip=move || i18n.t("studio.quick.hand", "Hand Pan Tool (H) — Drag to scroll")
+                            aria-label=move || i18n.t("studio.quick.hand", "Hand Pan Tool (H) — Drag to scroll")
                             on:click=move |_| set_quick_mode.set(QuickMode::Hand)
                         >
                             {svg_icon(IC_HAND, 16, "currentColor")}
@@ -5609,7 +5683,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::EditContent { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.edit", "Edit Existing Text & Images (E)")
+                            data-tooltip=move || i18n.t("studio.quick.edit", "Edit Existing Text & Images (E)")
+                            aria-label=move || i18n.t("studio.quick.edit", "Edit Existing Text & Images (E)")
                             on:click=move |_| activate_mode(QuickMode::EditContent)
                         >
                             {svg_icon(IC_EDIT, 16, "currentColor")}
@@ -5617,7 +5692,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Comment { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.comment", "Sticky Note Comment (S)")
+                            data-tooltip=move || i18n.t("studio.quick.comment", "Sticky Note Comment (S)")
+                            aria-label=move || i18n.t("studio.quick.comment", "Sticky Note Comment (S)")
                             on:click=move |_| activate_mode(QuickMode::Comment)
                         >
                             {svg_icon(IC_COMMENT, 16, "currentColor")}
@@ -5625,7 +5701,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Highlight { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.highlight", "Highlight Region (U)")
+                            data-tooltip=move || i18n.t("studio.quick.highlight", "Highlight Region (U)")
+                            aria-label=move || i18n.t("studio.quick.highlight", "Highlight Region (U)")
                             on:click=move |_| activate_mode(QuickMode::Highlight)
                         >
                             {svg_icon(IC_HIGHLIGHT, 16, "currentColor")}
@@ -5633,7 +5710,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Draw { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.draw", "Freehand Ink Draw (D)")
+                            data-tooltip=move || i18n.t("studio.quick.draw", "Freehand Ink Draw (D)")
+                            aria-label=move || i18n.t("studio.quick.draw", "Freehand Ink Draw (D)")
                             on:click=move |_| activate_mode(QuickMode::Draw)
                         >
                             {svg_icon(IC_PEN, 16, "currentColor")}
@@ -5641,7 +5719,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Text { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.text", "Add New Text (T)")
+                            data-tooltip=move || i18n.t("studio.quick.text", "Add New Text (T)")
+                            aria-label=move || i18n.t("studio.quick.text", "Add New Text (T)")
                             on:click=move |_| activate_mode(QuickMode::Text)
                         >
                             {svg_icon(IC_TYPE, 16, "currentColor")}
@@ -5649,7 +5728,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Sign { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("tools.sign.label", "Fill & Sign")
+                            data-tooltip=move || i18n.t("tools.sign.label", "Fill & Sign")
+                            aria-label=move || i18n.t("tools.sign.label", "Fill & Sign")
                             on:click=move |_| activate_mode(QuickMode::Sign)
                         >
                             {svg_icon(IC_PEN, 16, "#a78bfa")}
@@ -5657,7 +5737,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::CertSign { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("tools.cert_sign.label", "Sign with Certificate")
+                            data-tooltip=move || i18n.t("tools.cert_sign.label", "Sign with Certificate")
+                            aria-label=move || i18n.t("tools.cert_sign.label", "Sign with Certificate")
                             on:click=move |_| activate_mode(QuickMode::CertSign)
                         >
                             {svg_icon(IC_SHIELD, 16, "#22c55e")}
@@ -5665,7 +5746,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Stamp { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("tools.stamp.label", "Add Stamp")
+                            data-tooltip=move || i18n.t("tools.stamp.label", "Add Stamp")
+                            aria-label=move || i18n.t("tools.stamp.label", "Add Stamp")
                             on:click=move |_| activate_mode(QuickMode::Stamp)
                         >
                             {svg_icon(IC_STAMP, 16, "currentColor")}
@@ -5673,7 +5755,8 @@ pub fn DocumentStudio(
                         <button
                             type="button"
                             class=move || if quick_mode.get() == QuickMode::Redact { "quick-tool-btn active" } else { "quick-tool-btn" }
-                            title=move || i18n.t("studio.quick.redact", "Permanent Black Redact")
+                            data-tooltip=move || i18n.t("studio.quick.redact", "Permanent Black Redact")
+                            aria-label=move || i18n.t("studio.quick.redact", "Permanent Black Redact")
                             on:click=move |_| activate_mode(QuickMode::Redact)
                         >
                             {svg_icon(IC_EYE_OFF, 16, "currentColor")}
@@ -8159,6 +8242,8 @@ pub fn DocumentStudio(
                                 >
                                     <option value="200">{move || i18n.t("print.quality_standard", "Standard (200 DPI)")}</option>
                                     <option value="300">{move || i18n.t("print.quality_high", "High (300 DPI)")}</option>
+                                    <option value="400">{move || i18n.t("print.quality_ultra", "Ultra (400 DPI)")}</option>
+                                    <option value="600">{move || i18n.t("print.quality_maximum", "Maximum (600 DPI)")}</option>
                                 </select>
                             </div>
                         </div>
@@ -8425,5 +8510,52 @@ pub fn DocumentStudio(
                 }
             })}
         </>
+    }
+}
+
+#[cfg(test)]
+mod render_window_tests {
+    use super::{keep_rendered_page, render_window_bounds, render_window_order};
+
+    fn pages(n: u32) -> Vec<u32> {
+        (1..=n).collect()
+    }
+
+    #[test]
+    fn window_is_center_out_and_capped() {
+        // Middle of a large document: only 11 pages, visible page first.
+        let order = render_window_order(&pages(500), 250, 5);
+        assert_eq!(order.len(), 11);
+        assert_eq!(order[0], 251);
+        assert_eq!(order[1], 252);
+        assert_eq!(order[2], 250);
+        assert!(order.iter().all(|&p| (246..=256).contains(&p)));
+    }
+
+    #[test]
+    fn window_clamps_at_edges_and_small_docs_render_fully() {
+        assert_eq!(render_window_bounds(500, 0, 5), (0, 6));
+        assert_eq!(render_window_bounds(500, 499, 5), (494, 500));
+        assert_eq!(render_window_bounds(0, 0, 5), (0, 0));
+        // Small document: every page stays inside the window as before.
+        let order = render_window_order(&pages(8), 3, 5);
+        assert_eq!(order.len(), 8);
+        assert_eq!(order[0], 4);
+    }
+
+    #[test]
+    fn keep_radius_evicts_far_pages_only() {
+        let unique = pages(500);
+        // Retained range around anchor 251: pages 241 through 261 (max 21 pages).
+        assert!(keep_rendered_page(&unique, 250, 10, 241));
+        assert!(keep_rendered_page(&unique, 250, 10, 261));
+        assert!(!keep_rendered_page(&unique, 250, 10, 240));
+        assert!(!keep_rendered_page(&unique, 250, 10, 262));
+        assert!(!keep_rendered_page(&unique, 250, 10, 1));
+        let kept = unique
+            .iter()
+            .filter(|&&p| keep_rendered_page(&unique, 250, 10, p))
+            .count();
+        assert_eq!(kept, 21);
     }
 }

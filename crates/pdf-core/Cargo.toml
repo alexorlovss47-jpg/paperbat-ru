@@ -28,7 +28,9 @@ unicode-bidi.workspace = true
 unicode-normalization.workspace = true
 ocrs = { version = "0.14", default-features = false, features = ["onnx"], optional = true }
 rten = { version = "0.28", default-features = false, features = ["onnx_format"], optional = true }
+# Already in the tree via rten; direct dep so pdf-core can build input tensors.
+rten-tensor = { version = "0.28", optional = true }
 
 [features]
 # Pure-Rust offline OCR (`ocrs`). Needs Rust 1.94+ because of `rten`.
-ocr = ["dep:ocrs", "dep:rten"]
+ocr = ["dep:ocrs", "dep:rten", "dep:rten-tensor"]

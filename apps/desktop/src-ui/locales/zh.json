@@ -361,6 +361,8 @@
   "print.printer": "打印机",
   "print.quality": "质量",
   "print.quality_high": "高清 (300 DPI)",
+  "print.quality_maximum": "最高 (600 DPI)",
+  "print.quality_ultra": "超清 (400 DPI)",
   "print.quality_standard": "标准 (200 DPI)",
   "print.refresh": "刷新打印机",
   "print.reverse_order": "逆序",

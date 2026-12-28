@@ -361,6 +361,8 @@
   "print.printer": "الطابعة",
   "print.quality": "الجودة",
   "print.quality_high": "عالية (300 DPI)",
+  "print.quality_maximum": "قصوى (600 DPI)",
+  "print.quality_ultra": "فائقة (400 DPI)",
   "print.quality_standard": "قياسية (200 DPI)",
   "print.refresh": "تحديث قائمة الطابعات",
   "print.reverse_order": "عكس الترتيب",

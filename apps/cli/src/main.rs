@@ -377,7 +377,7 @@ enum Commands {
         lang: String,
         #[arg(long, default_value_t = 220)]
         dpi: u32,
-        /// OCR engine: auto, ocrs, tesseract, or windows (see `ocr --status`)
+        /// OCR engine: auto, ocrs, ppocr, tesseract, or windows (see `ocr --status`)
         #[arg(long, default_value = "auto")]
         engine: String,
         /// Also process pages that already contain extractable text
@@ -386,6 +386,9 @@ enum Commands {
         /// Folder containing text-detection.onnx and text-recognition.onnx for the ocrs backend
         #[arg(long)]
         models: Option<PathBuf>,
+        /// Correct upside-down lines with the PP-OCR orientation model (ppocr engine)
+        #[arg(long)]
+        detect_orientation: bool,
         #[arg(long)]
         json: bool,
         /// List installed OCR engines and their languages, then exit
@@ -1131,6 +1134,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             engine,
             force,
             models,
+            detect_orientation,
             json,
             status,
         } => {
@@ -1194,6 +1198,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     engine: &engine,
                     force,
                     models_dir: models.as_deref(),
+                    detect_orientation,
                 },
             )?;
             if json {

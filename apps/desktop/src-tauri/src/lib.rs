@@ -937,6 +937,7 @@ async fn cmd_ocr_pdf(
             engine: &engine,
             force: force.unwrap_or(false),
             models_dir: models_pb.as_deref(),
+            detect_orientation: false,
         };
         ocr_pdf_with_progress(
             &PathBuf::from(input),
@@ -1581,8 +1582,16 @@ async fn cmd_set_default_pdf_app() -> Result<String, String> {
                     .creation_flags(CREATE_NO_WINDOW);
                 let _ = cmd.output();
             }
-            let _ = std::process::Command::new("explorer.exe")
-                .arg("ms-settings:defaultapps?registeredAppUser=Paperbat")
+            // explorer.exe treats an ms-settings: URI as a folder path and
+            // opens Documents; `start` resolves the protocol handler.
+            let _ = std::process::Command::new("cmd.exe")
+                .args([
+                    "/C",
+                    "start",
+                    "",
+                    "ms-settings:defaultapps?registeredAppUser=Paperbat",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
             Ok("opened_windows_settings".to_string())
         }

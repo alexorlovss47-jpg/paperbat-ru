@@ -50,6 +50,7 @@ fn encrypted_pdf_is_rejected_before_ocr() {
             engine: "auto",
             force: true,
             models_dir: None,
+            detect_orientation: false,
         },
     )
     .expect_err("encrypted pdf should fail");
@@ -77,6 +78,7 @@ fn skips_existing_text_page_when_force_is_false() {
             engine: "auto",
             force: false,
             models_dir: None,
+            detect_orientation: false,
         },
     )
     .expect("skip should succeed");
@@ -108,6 +110,7 @@ fn ocrs_recognizes_scanned_sample_page() {
             engine: "ocrs",
             force: true,
             models_dir: Some(Path::new(&model_dir)),
+            detect_orientation: false,
         },
     )
     .expect("ocrs run");

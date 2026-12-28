@@ -361,6 +361,8 @@
   "print.printer": "Drukarka",
   "print.quality": "Jakość",
   "print.quality_high": "Wysoka (300 DPI)",
+  "print.quality_maximum": "Maksymalna (600 DPI)",
+  "print.quality_ultra": "Ultra (400 DPI)",
   "print.quality_standard": "Standardowa (200 DPI)",
   "print.refresh": "Odśwież drukarki",
   "print.reverse_order": "Odwróć",

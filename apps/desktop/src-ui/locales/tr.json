@@ -361,6 +361,8 @@
   "print.printer": "Yazıcı",
   "print.quality": "Kalite",
   "print.quality_high": "Yüksek (300 DPI)",
+  "print.quality_maximum": "En yüksek (600 DPI)",
+  "print.quality_ultra": "Ultra (400 DPI)",
   "print.quality_standard": "Standart (200 DPI)",
   "print.refresh": "Yazıcıları yenile",
   "print.reverse_order": "Ters sıra",

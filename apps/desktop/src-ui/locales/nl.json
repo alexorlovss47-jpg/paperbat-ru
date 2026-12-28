@@ -361,6 +361,8 @@
   "print.printer": "Printer",
   "print.quality": "Kwaliteit",
   "print.quality_high": "Hoog (300 DPI)",
+  "print.quality_maximum": "Maximum (600 DPI)",
+  "print.quality_ultra": "Ultra (400 DPI)",
   "print.quality_standard": "Standaard (200 DPI)",
   "print.refresh": "Printers vernieuwen",
   "print.reverse_order": "Omkeren",

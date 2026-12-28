@@ -30,7 +30,7 @@ pub struct RenderedPage {
 }
 
 const MAX_RENDER_DIM: f32 = 8192.0;
-const MAX_RENDER_PIXELS: f64 = 24_000_000.0;
+const MAX_RENDER_PIXELS: f64 = 36_000_000.0;
 
 /// Clamp render scale so page pixel dimensions always fit safely within `1..=8192`
 /// per side and `<= 24M` total pixels, avoiding `u16` truncation and OOM aborts in `hayro`.
@@ -429,7 +429,7 @@ pub fn export_pages_to_images(
     for p in target_pages {
         let page = &all_pages[(p - 1) as usize];
         let (pw, ph) = page.render_dimensions();
-        let eff_scale = safe_render_scale(pw, ph, dpi / 72.0, 0.5, 5.0);
+        let eff_scale = safe_render_scale(pw, ph, dpi / 72.0, 0.5, 8.5);
         let pixmap_settings = PixmapSettings {
             x_scale: eff_scale,
             y_scale: eff_scale,

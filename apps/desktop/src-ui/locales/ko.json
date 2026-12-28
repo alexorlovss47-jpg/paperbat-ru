@@ -361,6 +361,8 @@
   "print.printer": "프린터",
   "print.quality": "품질",
   "print.quality_high": "고품질 (300 DPI)",
+  "print.quality_maximum": "최대 (600 DPI)",
+  "print.quality_ultra": "울트라 (400 DPI)",
   "print.quality_standard": "표준 (200 DPI)",
   "print.refresh": "프린터 새로 고침",
   "print.reverse_order": "역순",

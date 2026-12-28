@@ -634,9 +634,10 @@ fn tool_definitions() -> Value {
                     "pages": { "type": "string", "description": "Optional 1-based page range, e.g. '1-3, 5'" },
                     "lang": { "type": "string", "default": "auto" },
                     "dpi": { "type": "integer", "minimum": 150, "maximum": 400, "default": 220 },
-                    "engine": { "type": "string", "enum": ["auto", "ocrs", "tesseract", "windows"], "default": "auto" },
+                    "engine": { "type": "string", "enum": ["auto", "ocrs", "ppocr", "tesseract", "windows"], "default": "auto" },
                     "force": { "type": "boolean", "default": false, "description": "Re-OCR pages that already contain extractable text" },
-                    "models_dir": { "type": "string", "description": "Optional directory with ocrs ONNX model files" }
+                    "models_dir": { "type": "string", "description": "Optional directory with ocrs or ppocr ONNX model files" },
+                    "detect_orientation": { "type": "boolean", "default": false, "description": "Correct upside-down lines with the optional PP-OCR orientation model (ppocr engine only)" }
                 },
                 "required": ["input"]
             }
@@ -931,6 +932,10 @@ fn dispatch_tool(name: &str, args: &Value, policy: &McpSecurityPolicy) -> Result
                 engine,
                 force,
                 models_dir: models_dir.as_deref(),
+                detect_orientation: args
+                    .get("detect_orientation")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
             };
             let res = ocr_pdf_with_options(&input, output.as_deref(), &opts)
                 .map_err(|e| e.to_string())?;

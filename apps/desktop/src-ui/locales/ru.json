@@ -361,6 +361,8 @@
   "print.printer": "Принтер",
   "print.quality": "Качество",
   "print.quality_high": "Высокое (300 DPI)",
+  "print.quality_maximum": "Максимальное (600 DPI)",
+  "print.quality_ultra": "Ультра (400 DPI)",
   "print.quality_standard": "Стандартное (200 DPI)",
   "print.refresh": "Обновить список принтеров",
   "print.reverse_order": "Обратный порядок",

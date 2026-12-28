@@ -361,6 +361,8 @@
   "print.printer": "Çapker",
   "print.quality": "Kalîte",
   "print.quality_high": "Bilind (300 DPI)",
+  "print.quality_maximum": "Herî zêde (600 DPI)",
+  "print.quality_ultra": "Ultra (400 DPI)",
   "print.quality_standard": "Asayî (200 DPI)",
   "print.refresh": "Çapkeran nû bike",
   "print.reverse_order": "Rêza berevajî",

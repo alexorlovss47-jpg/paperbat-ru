@@ -361,6 +361,8 @@
   "print.printer": "प्रिंटर",
   "print.quality": "गुणवत्ता",
   "print.quality_high": "उच्च (300 DPI)",
+  "print.quality_maximum": "अधिकतम (600 DPI)",
+  "print.quality_ultra": "अल्ट्रा (400 DPI)",
   "print.quality_standard": "मानक (200 DPI)",
   "print.refresh": "प्रिंटर रीफ़्रेश करें",
   "print.reverse_order": "उल्टा क्रम",

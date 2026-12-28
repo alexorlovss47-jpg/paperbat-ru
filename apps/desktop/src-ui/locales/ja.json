@@ -361,6 +361,8 @@
   "print.printer": "プリンター",
   "print.quality": "画質",
   "print.quality_high": "高画質 (300 DPI)",
+  "print.quality_maximum": "最大 (600 DPI)",
+  "print.quality_ultra": "ウルトラ (400 DPI)",
   "print.quality_standard": "標準 (200 DPI)",
   "print.refresh": "プリンターを更新",
   "print.reverse_order": "逆順",
