@@ -52,7 +52,8 @@ const SHORTCUTS: [&Shortcut; 10] = [
 ];
 
 /// Language the native menu is rendered in. Anything but Russian falls back to English.
-#[derive(Clone, Copy, PartialEq, Eq)]
+// Debug нужен для assert_eq! в тестах (MenuLang::from_code).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MenuLang {
     En,
     Ru,
